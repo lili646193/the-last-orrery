@@ -1,3 +1,7 @@
+// The Last Orrery — hand-in program. This copy is derived from the make.fun game kit's
+// starter main.ts, with this project note added: it copies game/ and screenshots/ (four real
+// browser renders of our two-seal escape room) to /output and writes dossier.json. The game's
+// own source is in game/src/{config,audio,puzzle,render,main}.js; no library is loaded at runtime.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
