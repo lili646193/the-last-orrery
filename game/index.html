@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Orrery — 3 relics · 2 seals · one vanishing light</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="room" width="1280" height="720" aria-label="An astronomer's study during a total eclipse"></canvas>
+
+  <!-- TITLE / POSTER -->
+  <section id="titleScreen" class="layer">
+    <div class="poster">
+      <div class="kicker">A KEYBOARD &amp; MOUSE ESCAPE</div>
+      <h1>THE LAST<br><span>ORRERY</span></h1>
+      <p class="premise">The eclipse has stopped the clock. Two seals hold the door — and the chart does not lie.</p>
+      <div class="hook"><b>3</b> relics <i>·</i> <b>2</b> seals <i>·</i> <b>1</b> vanishing light</div>
+      <div class="titleBtns">
+        <button id="beginBtn" class="btn primary">BEGIN <span class="key">Enter</span></button>
+        <button id="howBtn" class="btn">HOW TO PLAY <span class="key">H</span></button>
+        <button id="muteTitle" class="btn ghost">SOUND ON <span class="key">M</span></button>
+      </div>
+      <div class="foot">Read the room, not the lock. 03:00 until the light fails.</div>
+    </div>
+  </section>
+
+  <!-- IN-ROOM HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hudTop">
+      <div class="objective"><span class="dot"></span> ESCAPE THE OBSERVATORY</div>
+      <div class="counters"><span id="sealCount">SEALS 0/2</span><span class="sep">·</span><span id="relicCount">RELICS 0/3</span><span class="sep">·</span><span id="clock">03:00</span></div>
+    </div>
+    <div class="statusline" id="statusline">The room is still. Find what the light reveals.</div>
+    <div class="keybar">
+      <span><b>CLICK</b> inspect</span><span><b>H</b> help</span><span><b>R</b> restart</span><span><b>M</b> mute</span><span><b>ESC</b> title</span>
+    </div>
+  </div>
+
+  <!-- INVENTORY -->
+  <aside id="inventory" class="inventory hidden">
+    <div class="invTitle">SATCHEL <span id="invCount">0/3</span></div>
+    <div class="invSlots">
+      <button class="slot" data-slot="lens"><span class="glyph">◉</span><span class="nm">BRASS LENS</span></button>
+      <button class="slot" data-slot="key"><span class="glyph">⚿</span><span class="nm">COPPER KEY</span></button>
+      <button class="slot" data-slot="plate"><span class="glyph">▤</span><span class="nm">CIPHER PLATE</span></button>
+    </div>
+  </aside>
+
+  <!-- CLUE CARD -->
+  <div id="clueCard" class="clue hidden">
+    <div class="clueHead" id="clueHead">EPHEMERIS</div>
+    <div class="clueBody" id="clueBody"></div>
+    <button class="clueClose" id="clueClose">close ✕</button>
+  </div>
+
+  <!-- LOCK PANEL -->
+  <div id="lockPanel" class="lockPanel hidden">
+    <div class="lockHead" id="lockHead">LOCK A — CIPHER BOX</div>
+    <div class="lockHint" id="lockHint"></div>
+    <div class="dials" id="dials"></div>
+    <div class="lockReadout" id="lockReadout">— — — —</div>
+    <div class="lockBtns"><button class="btn" id="lockEnter">TRY</button><button class="btn ghost" id="lockCancel">CLOSE <span class="key">Esc</span></button></div>
+  </div>
+
+  <!-- HELP -->
+  <div id="help" class="modal hidden">
+    <div class="modalCard">
+      <div class="modalHead">HOW TO PLAY <span class="key">H</span></div>
+      <div class="helpCols">
+        <div><h3>GOAL</h3><p>Open both seals and leave before the light fails. The answer to a seal is never written on the seal itself.</p></div>
+        <div><h3>CONTROLS</h3><p><b>Click</b> an object to inspect or take it.<br><b>0–9</b> enter digits · <b>Enter</b> try<br><b>Backspace</b> clear · <b>Esc</b> close/title<br><b>R</b> restart · <b>M</b> mute · <b>H</b> help</p></div>
+        <div><h3>CLUES FOUND</h3><p id="helpClues">None yet. Look at the chart, the clock and the orrery.</p></div>
+      </div>
+      <p class="advanced hidden" id="advancedHint">STUCK? The clock was stopped on purpose — it is a decoy. Trust the chart for the first seal; the second seal wakes only after the first.</p>
+      <button class="btn primary" id="helpClose">BACK TO THE ROOM</button>
+    </div>
+  </div>
+
+  <!-- FAIL -->
+  <div id="fail" class="layer hidden">
+    <div class="endCard fail">
+      <div class="kicker">03:00 ELAPSED</div>
+      <h2>THE LIGHT FAILED</h2>
+      <p>The eclipse closed over the study. The orrery waits for another hand.</p>
+      <button class="btn primary big" id="retryBtn">PRESS <span class="key">R</span> TO RESTART</button>
+      <button class="btn ghost" id="failTitle">TITLE <span class="key">Esc</span></button>
+    </div>
+  </div>
+
+  <!-- WIN -->
+  <div id="win" class="layer hidden">
+    <div class="endCard win">
+      <div class="kicker">BOTH SEALS BROKEN · 2/2</div>
+      <h2>THE DOOR GIVES WAY</h2>
+      <p>Daylight returns to the orrery. The planets turn once more, and you are gone.</p>
+      <div class="winStats" id="winStats"></div>
+      <button class="btn primary big" id="playAgain">PLAY AGAIN <span class="key">R</span></button>
+      <button class="btn ghost" id="winTitle">TITLE <span class="key">Esc</span></button>
+    </div>
+  </div>
+
+  <p id="status" role="status" aria-live="polite" class="sr"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

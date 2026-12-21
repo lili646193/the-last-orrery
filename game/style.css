@@ -1,0 +1,114 @@
+/* The Last Orrery — a self-contained escape room. No external fonts or assets. */
+:root{
+  --bg:#0a0d12; --ink:#efe6d2; --gold:#d8b26a; --gold-dim:#8a6f3c;
+  --teal:#6fc7b6; --rust:#b9603f; --panel:#121821; --line:#3a3325;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#room{position:absolute;inset:0;width:100%;height:100%;display:block}
+.layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:40}
+.hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- poster / title ---------- */
+#titleScreen{background:linear-gradient(135deg,rgba(6,9,14,.92),rgba(20,14,10,.72))}
+.poster{position:relative;text-align:center;padding:34px 56px;max-width:980px;
+  border:1px solid var(--line);background:radial-gradient(ellipse at 50% 0%,rgba(216,178,106,.10),transparent 62%),rgba(9,12,17,.72);
+  box-shadow:0 0 0 1px rgba(216,178,106,.10) inset,0 30px 90px rgba(0,0,0,.6)}
+.kicker{letter-spacing:.42em;font-size:12px;color:var(--gold);text-transform:uppercase}
+.poster h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:.06em;
+  font-size:clamp(48px,8vw,104px);line-height:.92;margin:14px 0 6px;color:var(--ink);
+  text-shadow:0 2px 0 #000,0 0 34px rgba(216,178,106,.18)}
+.poster h1 span{color:var(--gold);font-style:italic}
+.premise{max-width:640px;margin:16px auto 10px;font-size:16px;line-height:1.5;color:#d7cdb7}
+.hook{letter-spacing:.18em;font-size:14px;color:var(--teal);margin:8px 0 22px}
+.hook b{font-size:20px;color:var(--ink)}
+.hook i{color:var(--gold-dim);font-style:normal;margin:0 6px}
+.titleBtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.foot{margin-top:20px;font-size:12px;letter-spacing:.1em;color:#8d8570}
+.btn{font-family:inherit;font-size:13px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;
+  color:var(--ink);background:#1a212b;border:1px solid var(--line);padding:12px 18px;transition:.15s}
+.btn:hover{border-color:var(--gold);color:var(--gold);transform:translateY(-1px)}
+.btn.primary{background:var(--gold);color:#171108;border-color:var(--gold);font-weight:bold}
+.btn.primary:hover{background:#f0cd86;color:#171108}
+.btn.ghost{background:transparent}
+.key{display:inline-block;margin-left:8px;padding:1px 6px;border:1px solid currentColor;border-radius:3px;
+  font-size:11px;opacity:.8;letter-spacing:.05em}
+
+/* ---------- HUD ---------- */
+.hud{position:absolute;inset:0;z-index:20;pointer-events:none}
+.hudTop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;
+  padding:14px 22px;background:linear-gradient(rgba(6,9,14,.85),transparent)}
+.objective{font-size:13px;letter-spacing:.18em;color:var(--ink)}
+.objective .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--teal);margin-right:10px;
+  box-shadow:0 0 10px var(--teal)}
+.counters{font-size:12px;letter-spacing:.14em;color:var(--gold)}
+.counters .sep{color:var(--line);margin:0 8px}
+.statusline{position:absolute;top:52px;left:0;right:0;text-align:center;font-family:Georgia,serif;
+  font-style:italic;font-size:15px;color:#cfc4a8;text-shadow:0 2px 4px #000}
+.keybar{position:absolute;bottom:0;left:0;right:0;display:flex;gap:22px;justify-content:center;
+  padding:12px;background:linear-gradient(transparent,rgba(6,9,14,.9));font-size:11px;letter-spacing:.1em;color:#9a907a}
+.keybar b{color:var(--gold)}
+
+/* ---------- inventory ---------- */
+.inventory{position:absolute;right:18px;top:50%;transform:translateY(-50%);z-index:22;width:150px;
+  background:rgba(10,14,20,.86);border:1px solid var(--line);padding:12px}
+.invTitle{font-size:11px;letter-spacing:.22em;color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:10px;
+  display:flex;justify-content:space-between}
+.invTitle span{color:var(--teal)}
+.invSlots{display:flex;flex-direction:column;gap:8px}
+.slot{pointer-events:auto;display:flex;align-items:center;gap:9px;width:100%;padding:9px;cursor:default;
+  background:#0e131a;border:1px dashed #333;color:#4d5561;font-family:inherit;text-align:left}
+.slot .glyph{font-size:19px;width:22px;text-align:center}
+.slot .nm{font-size:10px;letter-spacing:.08em}
+.slot.filled{border-style:solid;border-color:var(--gold);color:var(--ink);background:rgba(216,178,106,.08);cursor:pointer}
+.slot.filled:hover{border-color:#f0cd86}
+.slot.filled .glyph{color:var(--gold)}
+.slot.selected{box-shadow:0 0 0 1px var(--teal) inset;background:rgba(111,199,182,.12)}
+
+/* ---------- clue card ---------- */
+.clue{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:30;width:460px;max-width:90vw;
+  background:linear-gradient(160deg,#efe3c6,#d9c9a2);color:#2a2113;border:1px solid #a98c52;
+  box-shadow:0 24px 70px rgba(0,0,0,.7);padding:26px 30px;font-family:Georgia,serif}
+.clueHead{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:#7b5c25;border-bottom:2px solid #a98c52;padding-bottom:8px}
+.clueBody{font-size:19px;line-height:1.55;margin:16px 0 8px;min-height:60px}
+.clueBody .big{display:block;font-size:44px;letter-spacing:.14em;color:#5a3d12;text-align:center;margin:8px 0}
+.clueBody .note{font-size:14px;color:#6b573a;font-style:italic}
+.clueClose{position:absolute;right:10px;top:8px;background:none;border:0;color:#7b5c25;cursor:pointer;font-size:12px}
+
+/* ---------- lock panel ---------- */
+.lockPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:32;width:440px;max-width:92vw;
+  background:var(--panel);border:1px solid var(--gold-dim);box-shadow:0 30px 90px rgba(0,0,0,.8);padding:24px 28px}
+.lockHead{font-size:13px;letter-spacing:.22em;color:var(--gold);text-align:center}
+.lockHint{font-size:12px;color:#9a907a;text-align:center;margin:10px 0 18px;line-height:1.4}
+.dials{display:flex;gap:12px;justify-content:center;margin-bottom:16px}
+.dial{width:62px;height:78px;background:#0a0e13;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  font-family:Georgia,serif;font-size:38px;color:var(--gold);position:relative}
+.dial.active{border-color:var(--teal);box-shadow:0 0 16px rgba(111,199,182,.25)}
+.dial .caret{position:absolute;bottom:4px;font-size:10px;color:var(--teal);letter-spacing:.1em}
+.lockReadout{text-align:center;font-family:Georgia,serif;font-size:22px;letter-spacing:.3em;color:var(--gold);margin-bottom:18px;min-height:28px}
+.lockBtns{display:flex;gap:12px;justify-content:center}
+
+/* ---------- modal / help ---------- */
+#help{background:rgba(6,9,14,.88)}
+.modalCard{width:900px;max-width:94vw;background:var(--panel);border:1px solid var(--line);padding:28px 34px;text-align:center}
+.modalHead{font-size:14px;letter-spacing:.24em;color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:12px}
+.helpCols{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;text-align:left;margin:22px 0}
+.helpCols h3{font-size:11px;letter-spacing:.2em;color:var(--teal);margin:0 0 8px}
+.helpCols p{font-size:13px;line-height:1.6;color:#cfc4a8;margin:0}
+.advanced{margin:0 0 18px;padding:12px 16px;border-left:3px solid var(--rust);background:rgba(185,96,63,.08);
+  font-size:13px;line-height:1.5;color:#e0b79f;text-align:left}
+
+/* ---------- end cards ---------- */
+.endCard{width:620px;max-width:92vw;text-align:center;padding:44px 48px;background:rgba(10,14,20,.94);
+  border:1px solid var(--line);box-shadow:0 30px 90px rgba(0,0,0,.8)}
+.endCard h2{font-family:Georgia,serif;font-size:clamp(34px,6vw,60px);font-weight:400;margin:14px 0 10px}
+.endCard p{font-size:15px;line-height:1.55;color:#cfc4a8;max-width:460px;margin:0 auto 24px}
+.endCard.fail h2{color:var(--rust)}
+.endCard.win h2{color:var(--gold)}
+.endCard .big{font-size:16px;padding:16px 26px;margin-bottom:10px}
+.winStats{font-size:12px;letter-spacing:.16em;color:var(--teal);margin-bottom:20px}
+#failTitle,#winTitle{margin-left:10px}
+@media (max-width:720px){.helpCols{grid-template-columns:1fr}.inventory{width:120px;right:8px}}

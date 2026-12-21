@@ -1,0 +1,309 @@
+// Boot, input, DOM overlays and the frame loop for The Last Orrery.
+// ?shot=title|room|lock|win stages a deterministic real frame for the screenshots.
+
+import { HOTSPOTS, CLUES, REQUIRED_KEY, COLORS } from './config.js';
+import { createAudio } from './audio.js';
+import { createPuzzle, resetPuzzle, inspect, tryLock, tick, sealsBroken, relicCount } from './puzzle.js';
+import { createRenderer } from './render.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('room');
+const renderer = createRenderer(canvas);
+const audio = createAudio();
+const s = createPuzzle();
+
+const params = new URLSearchParams(location.search);
+const shot = params.get('shot');
+
+// ---- DOM refs ----
+const titleScreen = $('titleScreen'), hud = $('hud'), inventory = $('inventory');
+const clueCard = $('clueCard'), lockPanel = $('lockPanel'), help = $('help');
+const failScreen = $('fail'), winScreen = $('win');
+let hoverId = null;
+let lockWhich = null;      // 'A' | 'B'
+let lockDigits = [];
+let lastFrame = performance.now();
+let advancedAt = 0;
+
+function show(el, on) { el.classList.toggle('hidden', !on); }
+
+function announce(text) { $('status').textContent = text; $('statusline').textContent = text; }
+
+function syncHud() {
+  $('sealCount').textContent = `SEALS ${sealsBroken(s)}/2`;
+  $('relicCount').textContent = `RELICS ${relicCount(s)}/3`;
+  const m = Math.floor(s.seconds / 60), sec = String(s.seconds % 60).padStart(2, '0');
+  $('clock').textContent = `${m}:${sec}`;
+  $('invCount').textContent = `${relicCount(s)}/3`;
+  document.querySelectorAll('.slot').forEach((el) => {
+    const has = s.inventory.has(el.dataset.slot);
+    el.classList.toggle('filled', has);
+    el.classList.toggle('selected', has && el.dataset.slot === 'lens' && s.inventory.has('lens') && false);
+  });
+}
+
+function buildClue(key) {
+  const c = CLUES[key];
+  $('clueHead').textContent = c.head;
+  $('clueBody').innerHTML = c.body;
+  show(clueCard, true);
+  audio.click();
+}
+
+function openClue(result) {
+  if (result.kind === 'clue') {
+    buildClue(result.key);
+    announce(result.key === 'chart' ? '04:17 — the sky, not the clock.' : 'A clue is revealed.');
+  } else if (result.kind === 'pickup') {
+    audio.pickup();
+    syncHud();
+    announce('Brass lens taken. Look at the chart again.');
+    buildClue('orrery');
+  } else if (result.kind === 'lockA') {
+    openLock('A');
+  } else if (result.kind === 'lockB') {
+    openLock('B');
+  }
+}
+
+function renderDials() {
+  const wrap = $('dials');
+  wrap.innerHTML = '';
+  const n = lockWhich === 'A' ? 4 : 3;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div');
+    d.className = 'dial' + (i === lockDigits.length ? ' active' : '');
+    d.textContent = lockDigits[i] ?? '·';
+    d.innerHTML += '<span class="caret">▲</span>';
+    wrap.appendChild(d);
+  }
+  $('lockReadout').textContent = lockDigits.join(' ') || '— — — —';
+}
+
+function openLock(which) {
+  lockWhich = which;
+  lockDigits = [];
+  $('lockHead').textContent = which === 'A' ? 'LOCK A — CIPHER BOX' : 'LOCK B — MOON DIAL';
+  $('lockHint').textContent = which === 'A'
+    ? 'Four digits. The answer is written on the chart, never on this box.'
+    : 'Three digits. The cipher plate, freed by the first seal, gives the order.';
+  if (which === 'B' && !s.inventory.has('key')) $('lockHint').textContent = REQUIRED_KEY;
+  renderDials();
+  show(lockPanel, true);
+  audio.click();
+}
+
+function enterDigit(d) {
+  if (!lockWhich) return;
+  const max = lockWhich === 'A' ? 4 : 3;
+  if (lockDigits.length >= max) return;
+  lockDigits.push(d);
+  renderDials();
+}
+
+function submitLock() {
+  if (!lockWhich) return;
+  const max = lockWhich === 'A' ? 4 : 3;
+  if (lockDigits.length < max) { announce('Enter all digits.'); return; }
+  const code = lockDigits.join('');
+  const res = tryLock(s, lockWhich, code);
+  if (res.event === 'needKey') { announce(REQUIRED_KEY); audio.wrong(); return; }
+  if (!res.ok) {
+    audio.wrong();
+    lockDigits = [];
+    renderDials();
+    announce('Wrong. The mechanism grinds and resets.');
+    return;
+  }
+  if (res.event === 'sealA') {
+    audio.unlockSound();
+    show(lockPanel, false);
+    syncHud();
+    announce('The cipher box opens — a copper key and a cipher plate.');
+    setTimeout(() => buildClue('plate'), 350);
+  } else if (res.event === 'win') {
+    show(lockPanel, false);
+    win();
+  }
+}
+
+function closeLock() { show(lockPanel, false); lockWhich = null; }
+
+function startGame() {
+  resetPuzzle(s);
+  audio.unlock();
+  audio.startDrone();
+  show(titleScreen, false); show(failScreen, false); show(winScreen, false);
+  show(hud, true); show(inventory, true);
+  show(clueCard, false); show(lockPanel, false); show(help, false);
+  lockWhich = null; advancedAt = s.elapsed;
+  syncHud();
+  announce('The room is still. Find what the light reveals.');
+}
+
+function toTitle() {
+  s.phase = 'title';
+  audio.stopDrone();
+  show(titleScreen, true); show(hud, false); show(inventory, false);
+  show(clueCard, false); show(lockPanel, false); show(help, false);
+  show(failScreen, false); show(winScreen, false);
+}
+
+function fail() {
+  audio.stopDrone();
+  show(hud, false); show(inventory, false); show(clueCard, false); show(lockPanel, false);
+  show(failScreen, true);
+}
+
+function win() {
+  audio.win();
+  audio.stopDrone();
+  show(hud, false); show(inventory, false); show(clueCard, false);
+  $('winStats').textContent = `2 seals · ${relicCount(s)} relics · ${Math.round(s.elapsed)}s · ${s.mistakes} false tries`;
+  show(winScreen, true);
+}
+
+function toggleHelp() {
+  if (!help.classList.contains('hidden')) { show(help, false); return; }
+  show(help, true);
+  const clues = [];
+  if (s.found.has('chart')) clues.push('chart: 04:17');
+  if (s.found.has('clock')) clues.push('clock: 09:00 (decoy)');
+  if (s.inventory.has('lens')) clues.push('brass lens');
+  if (s.inventory.has('plate')) clues.push('plate: 7·2·9');
+  $('helpClues').textContent = clues.length ? clues.join(' · ') : 'None yet. Look at the chart, the clock and the orrery.';
+  show($('advancedHint'), s.elapsed - advancedAt > 30 || s.mistakes >= 3);
+  audio.click();
+}
+
+// ---- pointer ----
+function canvasPos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * 1280, y: (e.clientY - r.top) / r.height * 720 };
+}
+function hitTest(p) {
+  for (const hs of HOTSPOTS) if (p.x >= hs.x && p.x <= hs.x + hs.w && p.y >= hs.y && p.y <= hs.y + hs.h) return hs.id;
+  return null;
+}
+canvas.addEventListener('mousemove', (e) => {
+  if (s.phase !== 'play') return;
+  hoverId = hitTest(canvasPos(e));
+  canvas.style.cursor = hoverId ? 'pointer' : 'default';
+});
+canvas.addEventListener('mouseleave', () => { hoverId = null; });
+canvas.addEventListener('click', (e) => {
+  if (s.phase !== 'play') return;
+  const id = hitTest(canvasPos(e));
+  if (!id) return;
+  audio.unlock(); audio.click();
+  openClue(inspect(s, id));
+});
+
+// ---- keyboard ----
+window.addEventListener('keydown', (e) => {
+  const k = e.key;
+  if (/^[0-9]$/.test(k)) { if (lockWhich) { e.preventDefault(); enterDigit(k); } return; }
+  if (k === 'Enter') {
+    if (s.phase === 'title') { e.preventDefault(); startGame(); }
+    else if (lockWhich) { e.preventDefault(); submitLock(); }
+    return;
+  }
+  if (k === 'Backspace') { if (lockWhich) { e.preventDefault(); lockDigits.pop(); renderDials(); } return; }
+  if (k === 'Escape') {
+    e.preventDefault();
+    if (lockWhich) closeLock();
+    else if (!help.classList.contains('hidden')) show(help, false);
+    else if (s.phase === 'play' || s.phase === 'fail' || s.phase === 'win') toTitle();
+    return;
+  }
+  if (k === 'r' || k === 'R') { e.preventDefault(); startGame(); return; }
+  if (k === 'm' || k === 'M') {
+    e.preventDefault(); const muted = audio.toggle();
+    $('muteTitle').textContent = (muted ? 'SOUND OFF' : 'SOUND ON') + '  M';
+    announce(muted ? 'Sound off.' : 'Sound on.');
+    return;
+  }
+  if (k === 'h' || k === 'H') { e.preventDefault(); toggleHelp(); return; }
+});
+
+// ---- buttons ----
+$('beginBtn').onclick = startGame;
+$('howBtn').onclick = toggleHelp;
+$('muteTitle').onclick = () => { const m = audio.toggle(); $('muteTitle').textContent = (m ? 'SOUND OFF' : 'SOUND ON') + '  M'; };
+$('clueClose').onclick = () => show(clueCard, false);
+$('lockEnter').onclick = submitLock;
+$('lockCancel').onclick = closeLock;
+$('helpClose').onclick = () => show(help, false);
+$('retryBtn').onclick = startGame;
+$('playAgain').onclick = startGame;
+$('failTitle').onclick = toTitle;
+$('winTitle').onclick = toTitle;
+document.querySelectorAll('.slot.filled').forEach(() => {});
+document.querySelectorAll('.slot').forEach((el) => {
+  el.addEventListener('click', () => {
+    if (!s.inventory.has(el.dataset.slot)) return;
+    if (el.dataset.slot === 'plate') buildClue('plate');
+    else if (el.dataset.slot === 'lens') buildClue('chartLens');
+    else announce('A copper key. It turns the moon dial.');
+  });
+});
+
+// ---- frame loop ----
+function frame(now) {
+  const dt = Math.min(0.08, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (!shot && s.phase === 'play') {
+    if (tick(s, dt)) fail();
+    syncHud();
+  }
+  renderer.draw(s, hoverId, now / 1000);
+  requestAnimationFrame(frame);
+}
+
+// ---- ?shot staging: set real state, then render one deterministic frame ----
+function stageShot() {
+  show(titleScreen, false); show(failScreen, false); show(winScreen, false);
+  show(hud, true); show(inventory, true);
+  if (shot === 'title') {
+    show(hud, false); show(inventory, false);
+    show(titleScreen, true);
+    hoverId = null;
+    return;
+  }
+  if (shot === 'room') {
+    resetPuzzle(s);
+    s.inventory.add('lens'); s.found.add('chart');
+    hoverId = 'orrery';
+    syncHud();
+    announce('The brass lens reveals fine script on the star chart.');
+    return;
+  }
+  if (shot === 'lock') {
+    resetPuzzle(s);
+    s.inventory.add('lens'); s.found.add('chart');
+    hoverId = 'keypad';
+    show(clueCard, true);
+    clueCard.style.top = '20%';      // lift the clue above the lock panel so both read at once
+    $('clueHead').textContent = CLUES.chart.head;
+    $('clueBody').innerHTML = CLUES.chart.body;
+    syncHud();
+    openLock('A');
+    lockPanel.style.top = '66%';     // drop the lock panel clear of the clue card
+    lockDigits = ['0', '4']; renderDials();
+    announce('The cipher box wants four digits. The chart holds them.');
+    return;
+  }
+  if (shot === 'win') {
+    resetPuzzle(s);
+    s.inventory.add('lens'); s.inventory.add('key'); s.inventory.add('plate');
+    s.sealA = true; s.sealB = true; s.phase = 'win'; s.elapsed = 96; s.mistakes = 1;
+    show(hud, false); show(inventory, false);
+    $('winStats').textContent = `2 seals · 3 relics · 96s · 1 false try`;
+    show(winScreen, true);
+    hoverId = null;
+    return;
+  }
+}
+
+if (shot) stageShot();
+requestAnimationFrame(frame);
