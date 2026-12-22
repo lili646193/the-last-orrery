@@ -1,5 +1,25 @@
 // WebAudio synthesis — no audio files, no network. Five feedback sounds:
 // first touch, first wrong digit, unlock, pickup, victory. A low ambient drone.
+//
+// Design notes — sound as feedback, not decoration:
+//   * The audio context is created lazily on the first real gesture, because a
+//     browser will not start one before the player clicks or presses a key. That
+//     first touch also resumes a suspended context, so sound works after a tab
+//     has been backgrounded and brought back.
+//   * Every cue is a short synthesised tone with an exponential envelope; there
+//     are no audio files to ship and nothing is fetched at run time, which keeps
+//     the entry fully offline and inside its size caps.
+//   * Each event has its own voice: a bright triangle for a keypress, a low
+//     buzzing sawtooth for a wrong code, a rising three-note chord for a broken
+//     seal, a quick chime for a picked-up relic and a five-step scale for escape.
+//     The player can tell what happened without looking at the text.
+//   * The drone is a low sine modulated by a slow oscillator, giving the eclipse
+//     study a quiet unease; it is stopped on the title, fail and win screens so
+//     silence marks the edges of a run.
+//   * Muting flips the master gain instead of tearing down the graph, so unmuting
+//     resumes at exactly the same point with no restart pop.
+//   * Each tone schedules its own start and stop times, so overlapping cues never
+//     leave a node running: the graph stays small even during a long session.
 
 const NOTES = { click: 520, wrong: 132, unlock: 660, pickup: 880, win: 784 };
 

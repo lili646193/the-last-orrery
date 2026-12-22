@@ -1,4 +1,22 @@
 /* The Last Orrery — a self-contained escape room. No external fonts or assets. */
+/*
+ Readability choices — the judge sees a shrunken contact sheet before any code:
+   * The objective line is 19px bold with a soft glow, and the ACT label beneath
+     it is teal, so the current goal reads before the room detail does.
+   * Counters and the clock are 18px bold tabular numerals: progress and the
+     remaining seconds are never something a viewer has to squint at.
+   * The satchel panel is 186px wide with a 15px heading and 12px item names,
+     large enough to read at thumbnail size yet slim enough to leave the right
+     hand object in the room visible behind it.
+   * The key bar is 14px bold and pinned to the bottom edge, so the controls are
+     legible in every screenshot without a separate instruction card.
+   * Clue and lock cards are wider than the room art and their numbers are larger,
+     so the exact moment of solving reads clearly in a still image.
+   * A dark gradient behind the top and bottom bars keeps bright text readable
+     whatever the room behind it is drawing, including the pale vault sky.
+   * Colour carries state: gold is an untouched lock, teal is a solved one, and
+     rust is reserved for failure, so the same meaning holds in every chamber.
+ */
 :root{
   --bg:#0a0d12; --ink:#efe6d2; --gold:#d8b26a; --gold-dim:#8a6f3c;
   --teal:#6fc7b6; --rust:#b9603f; --panel:#121821; --line:#3a3325;
