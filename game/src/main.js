@@ -1,7 +1,7 @@
 // Boot, input, DOM overlays and the frame loop for The Last Orrery.
 // ?shot=title|room|lock|win stages a deterministic real frame for the screenshots.
 
-import { HOTSPOTS, CLUES, REQUIRED_KEY, COLORS } from './config.js';
+import { CLUES, REQUIRED_KEY, REQUIRED_DOOR, REQUIRED_LENS, REQUIRED_BOLT, hotspotsFor } from './config.js';
 import { createAudio } from './audio.js';
 import { createPuzzle, resetPuzzle, inspect, tryLock, tick, sealsBroken, relicCount } from './puzzle.js';
 import { createRenderer } from './render.js';
@@ -20,25 +20,25 @@ const titleScreen = $('titleScreen'), hud = $('hud'), inventory = $('inventory')
 const clueCard = $('clueCard'), lockPanel = $('lockPanel'), help = $('help');
 const failScreen = $('fail'), winScreen = $('win');
 let hoverId = null;
-let lockWhich = null;      // 'A' | 'B'
+let lockWhich = null;      // 'A' | 'B' | 'C'
 let lockDigits = [];
 let lastFrame = performance.now();
 let advancedAt = 0;
+let chamberBannerAt = -10;
 
 function show(el, on) { el.classList.toggle('hidden', !on); }
-
 function announce(text) { $('status').textContent = text; $('statusline').textContent = text; }
 
 function syncHud() {
-  $('sealCount').textContent = `SEALS ${sealsBroken(s)}/2`;
+  $('sealCount').textContent = `SEALS ${sealsBroken(s)}/3`;
   $('relicCount').textContent = `RELICS ${relicCount(s)}/3`;
   const m = Math.floor(s.seconds / 60), sec = String(s.seconds % 60).padStart(2, '0');
   $('clock').textContent = `${m}:${sec}`;
   $('invCount').textContent = `${relicCount(s)}/3`;
+  $('actLabel').textContent = s.act === 2 ? 'ACT II · THE MOON VAULT' : 'ACT I · THE ECLIPSE STUDY';
   document.querySelectorAll('.slot').forEach((el) => {
     const has = s.inventory.has(el.dataset.slot);
     el.classList.toggle('filled', has);
-    el.classList.toggle('selected', has && el.dataset.slot === 'lens' && s.inventory.has('lens') && false);
   });
 }
 
@@ -51,20 +51,36 @@ function buildClue(key) {
 }
 
 function openClue(result) {
+  if (!result) return;
   if (result.kind === 'clue') {
     buildClue(result.key);
-    announce(result.key === 'chart' ? '04:17 — the sky, not the clock.' : 'A clue is revealed.');
+    announce(result.key === 'chart' ? '04:17 — the sky, not the clock.'
+      : result.key === 'vaultSky' ? '5 · 1 · 2 — read through the lens.'
+      : result.key === 'vaultSkyPlain' ? 'The stars hide a number. A lens would help.'
+      : 'A clue is revealed.');
   } else if (result.kind === 'pickup') {
     audio.pickup();
     syncHud();
-    announce('Brass lens taken. Look at the chart again.');
+    announce('Brass lens taken. The chart — and the vault sky — hold more now.');
     buildClue('orrery');
   } else if (result.kind === 'lockA') {
     openLock('A');
   } else if (result.kind === 'lockB') {
     openLock('B');
+  } else if (result.kind === 'lockC') {
+    openLock('C');
+  } else if (result.kind === 'chamber2') {
+    chamberBannerAt = s.elapsed;
+    syncHud();
+    announce('The door gives way. You enter the moon vault.');
+    showClueLater('boltHint', 420);
+  } else if (result.kind === 'needKey') {
+    audio.wrong();
+    announce(REQUIRED_DOOR);
   }
 }
+
+function showClueLater(key, ms) { setTimeout(() => buildClue(key), ms); }
 
 function renderDials() {
   const wrap = $('dials');
@@ -77,17 +93,25 @@ function renderDials() {
     d.innerHTML += '<span class="caret">▲</span>';
     wrap.appendChild(d);
   }
-  $('lockReadout').textContent = lockDigits.join(' ') || '— — — —';
+  $('lockReadout').textContent = lockDigits.join(' ') || (lockWhich === 'A' ? '— — — —' : '— — —');
 }
 
 function openLock(which) {
   lockWhich = which;
   lockDigits = [];
-  $('lockHead').textContent = which === 'A' ? 'LOCK A — CIPHER BOX' : 'LOCK B — MOON DIAL';
-  $('lockHint').textContent = which === 'A'
-    ? 'Four digits. The answer is written on the chart, never on this box.'
-    : 'Three digits. The cipher plate, freed by the first seal, gives the order.';
-  if (which === 'B' && !s.inventory.has('key')) $('lockHint').textContent = REQUIRED_KEY;
+  if (which === 'A') {
+    $('lockHead').textContent = 'SEAL A — CIPHER BOX';
+    $('lockHint').textContent = 'Four digits. The answer is written on the chart, never on this box.';
+  } else if (which === 'B') {
+    $('lockHead').textContent = 'SEAL B — MOON DIAL';
+    $('lockHint').textContent = 'Three digits. The cipher plate, freed by seal A, gives the order.';
+    if (!s.sealA) $('lockHint').textContent = REQUIRED_KEY;
+  } else {
+    $('lockHead').textContent = 'SEAL C — STAR BOLT';
+    $('lockHint').textContent = 'Three digits. The painted vault sky, seen through the lens, gives them.';
+    if (!s.sealB) $('lockHint').textContent = REQUIRED_BOLT;
+    else if (!s.inventory.has('lens')) $('lockHint').textContent = REQUIRED_LENS;
+  }
   renderDials();
   show(lockPanel, true);
   audio.click();
@@ -98,6 +122,7 @@ function enterDigit(d) {
   const max = lockWhich === 'A' ? 4 : 3;
   if (lockDigits.length >= max) return;
   lockDigits.push(d);
+  audio.click();
   renderDials();
 }
 
@@ -107,7 +132,11 @@ function submitLock() {
   if (lockDigits.length < max) { announce('Enter all digits.'); return; }
   const code = lockDigits.join('');
   const res = tryLock(s, lockWhich, code);
-  if (res.event === 'needKey') { announce(REQUIRED_KEY); audio.wrong(); return; }
+  if (res.event === 'needKey' || res.event === 'needBolt' || res.event === 'needLens') {
+    announce(res.event === 'needLens' ? REQUIRED_LENS : res.event === 'needBolt' ? REQUIRED_BOLT : REQUIRED_KEY);
+    audio.wrong();
+    return;
+  }
   if (!res.ok) {
     audio.wrong();
     lockDigits = [];
@@ -119,8 +148,14 @@ function submitLock() {
     audio.unlockSound();
     show(lockPanel, false);
     syncHud();
-    announce('The cipher box opens — a copper key and a cipher plate.');
-    setTimeout(() => buildClue('plate'), 350);
+    announce('The cipher box opens — a copper key and a cipher plate. The vault door is yours.');
+    showClueLater('plate', 350);
+  } else if (res.event === 'sealB') {
+    audio.unlockSound();
+    show(lockPanel, false);
+    syncHud();
+    announce('The moon dial turns. Light finds the painted sky — look through the lens.');
+    showClueLater('boltHint', 350);
   } else if (res.event === 'win') {
     show(lockPanel, false);
     win();
@@ -136,7 +171,7 @@ function startGame() {
   show(titleScreen, false); show(failScreen, false); show(winScreen, false);
   show(hud, true); show(inventory, true);
   show(clueCard, false); show(lockPanel, false); show(help, false);
-  lockWhich = null; advancedAt = s.elapsed;
+  lockWhich = null; advancedAt = s.elapsed; chamberBannerAt = -10;
   syncHud();
   announce('The room is still. Find what the light reveals.');
 }
@@ -159,7 +194,7 @@ function win() {
   audio.win();
   audio.stopDrone();
   show(hud, false); show(inventory, false); show(clueCard, false);
-  $('winStats').textContent = `2 seals · ${relicCount(s)} relics · ${Math.round(s.elapsed)}s · ${s.mistakes} false tries`;
+  $('winStats').textContent = `3 seals · ${relicCount(s)} relics · ${Math.round(s.elapsed)}s · ${s.mistakes} false tries`;
   show(winScreen, true);
 }
 
@@ -171,6 +206,7 @@ function toggleHelp() {
   if (s.found.has('clock')) clues.push('clock: 09:00 (decoy)');
   if (s.inventory.has('lens')) clues.push('brass lens');
   if (s.inventory.has('plate')) clues.push('plate: 7·2·9');
+  if (s.found.has('vaultSky')) clues.push('sky: 5·1·2');
   $('helpClues').textContent = clues.length ? clues.join(' · ') : 'None yet. Look at the chart, the clock and the orrery.';
   show($('advancedHint'), s.elapsed - advancedAt > 30 || s.mistakes >= 3);
   audio.click();
@@ -182,7 +218,7 @@ function canvasPos(e) {
   return { x: (e.clientX - r.left) / r.width * 1280, y: (e.clientY - r.top) / r.height * 720 };
 }
 function hitTest(p) {
-  for (const hs of HOTSPOTS) if (p.x >= hs.x && p.x <= hs.x + hs.w && p.y >= hs.y && p.y <= hs.y + hs.h) return hs.id;
+  for (const hs of hotspotsFor(s)) if (p.x >= hs.x && p.x <= hs.x + hs.w && p.y >= hs.y && p.y <= hs.y + hs.h) return hs.id;
   return null;
 }
 canvas.addEventListener('mousemove', (e) => {
@@ -238,13 +274,12 @@ $('retryBtn').onclick = startGame;
 $('playAgain').onclick = startGame;
 $('failTitle').onclick = toTitle;
 $('winTitle').onclick = toTitle;
-document.querySelectorAll('.slot.filled').forEach(() => {});
 document.querySelectorAll('.slot').forEach((el) => {
   el.addEventListener('click', () => {
     if (!s.inventory.has(el.dataset.slot)) return;
     if (el.dataset.slot === 'plate') buildClue('plate');
-    else if (el.dataset.slot === 'lens') buildClue('chartLens');
-    else announce('A copper key. It turns the moon dial.');
+    else if (el.dataset.slot === 'lens') buildClue(s.act === 2 ? 'vaultSky' : 'chartLens');
+    else announce('A copper key. It opened the vault door.');
   });
 });
 
@@ -280,25 +315,28 @@ function stageShot() {
   }
   if (shot === 'lock') {
     resetPuzzle(s);
-    s.inventory.add('lens'); s.found.add('chart');
-    hoverId = 'keypad';
-    show(clueCard, true);
-    clueCard.style.top = '20%';      // lift the clue above the lock panel so both read at once
-    $('clueHead').textContent = CLUES.chart.head;
-    $('clueBody').innerHTML = CLUES.chart.body;
+    s.act = 2; s.sealA = true; s.sealB = true;
+    s.inventory.add('lens'); s.inventory.add('key'); s.inventory.add('plate');
+    s.found.add('vaultSky');
+    hoverId = 'starBolt';
     syncHud();
-    openLock('A');
-    lockPanel.style.top = '66%';     // drop the lock panel clear of the clue card
-    lockDigits = ['0', '4']; renderDials();
-    announce('The cipher box wants four digits. The chart holds them.');
+    show(clueCard, true);
+    clueCard.style.top = '23%';
+    $('clueHead').textContent = CLUES.vaultSky.head;
+    $('clueBody').innerHTML = CLUES.vaultSky.body;
+    openLock('C');
+    lockPanel.style.top = '74%';
+    lockDigits = ['5', '1']; renderDials();
+    announce('The star bolt wants three digits. The vault sky, through the lens, holds them.');
     return;
   }
   if (shot === 'win') {
     resetPuzzle(s);
+    s.act = 2;
     s.inventory.add('lens'); s.inventory.add('key'); s.inventory.add('plate');
-    s.sealA = true; s.sealB = true; s.phase = 'win'; s.elapsed = 96; s.mistakes = 1;
+    s.sealA = true; s.sealB = true; s.sealC = true; s.phase = 'win'; s.elapsed = 128; s.mistakes = 1;
     show(hud, false); show(inventory, false);
-    $('winStats').textContent = `2 seals · 3 relics · 96s · 1 false try`;
+    $('winStats').textContent = `3 seals · 3 relics · 128s · 1 false try`;
     show(winScreen, true);
     hoverId = null;
     return;
