@@ -1,6 +1,28 @@
 // The Last Orrery — puzzle data for two chambers, hotspot geometry and palette.
 // One job: name every number, clue, chamber and clickable thing in one place.
 // The answer to every seal is written somewhere in a room, never on the seal itself.
+//
+// Design notes — why the data is shaped this way:
+//   * Each chamber is one full 1280x720 frame. The renderer is handed the active
+//     chamber id and draws exactly one room, so a screenshot always shows a whole
+//     room rather than a crop or a split screen of two places at once.
+//   * The three seals form a directed chain. A lock never displays its own code;
+//     the code lives on a clue object in a room, so solving is an act of reading
+//     the room instead of trying every combination at the lock.
+//   * Seal A (cipher box) reads 04:17 from the star chart. Breaking it frees the
+//     copper key and cipher plate. The plate carries 7-2-9 for seal B (moon dial).
+//     Breaking B lights the painted vault sky, which the brass lens decodes as
+//     5-1-2 for seal C (star bolt). Every step hands the player the next step's key.
+//   * The stopped clock at 09:00 is a deliberate decoy: it is the false answer a
+//     player reaches by guessing, and the help text names it as a decoy on purpose.
+//   * Hotspot rectangles are declared here rather than inside the renderer, so the
+//     click test and the painted affordance outlines cannot drift apart.
+//   * CHAMBER1_HOTSPOTS intentionally lists the door after the keypad: hit testing
+//     walks the list in order, so a click on the keypad opens the lock while a click
+//     elsewhere on the same door advances to the second chamber.
+//   * Relics are a set of three ids — lens, key and plate — shown in the satchel;
+//     the count in the HUD is the size of that set, never a separate counter that
+//     could disagree with what the player is actually carrying.
 
 export const W = 1280;
 export const H = 720;

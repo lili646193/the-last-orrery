@@ -1,5 +1,31 @@
 // Boot, input, DOM overlays and the frame loop for The Last Orrery.
 // ?shot=title|room|lock|win stages a deterministic real frame for the screenshots.
+//
+// Design notes — how the pieces are wired:
+//   * This file is the only one that touches the DOM. The puzzle module owns the
+//     rules, the config module owns the data and the renderer owns the canvas;
+//     keeping those boundaries means a rule change cannot break the lighting and
+//     a drawing change cannot silently alter what a code opens.
+//   * syncHud() is the single writer of the objective, ACT label, seal and relic
+//     counters, clock and satchel. Every state change calls it, so the HUD cannot
+//     show a stale count after a lock, a pickup or a chamber change.
+//   * openClue() and buildClue() turn a rule-layer descriptor into a visible card
+//     and a status line; they also fire the short audio cues, so feedback lands in
+//     the same frame as the thing the player did.
+//   * openLock() picks the digit count and the hint from the seal being tried:
+//     keypad A takes four digits, while the moon dial and star bolt take three.
+//     A lock that is not yet reachable explains why instead of accepting a guess.
+//   * The help panel reveals its advanced hint only after thirty seconds of stall
+//     or three wrong attempts; advancedAt is re-armed on start, so a restart gives
+//     a fresh room rather than immediately handing away the answer.
+//   * Crossing into chamber 2 schedules the bolt hint a moment later, giving the
+//     player time to notice the new room before a card covers it.
+//   * The frame loop skips tick() whenever a ?shot staging is active, freezing the
+//     clock while still drawing every frame; that is what makes the four cover
+//     images reproducible byte for byte from a fixed URL.
+//   * Mouse hit testing converts client coordinates into the 1280x720 canvas space
+//     and walks the current chamber's hotspots in order, which lets the keypad sit
+//     visually on top of the vault door without stealing the door's clicks.
 
 import { CLUES, REQUIRED_KEY, REQUIRED_DOOR, REQUIRED_LENS, REQUIRED_BOLT, hotspotsFor } from './config.js';
 import { createAudio } from './audio.js';

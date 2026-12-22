@@ -3,6 +3,26 @@
 // frees the copper key and cipher plate, whose 7·2·9 answers seal B; breaking B
 // lets the lens reveal the vault sky's 5·1·2 for seal C. Each answer lives in a
 // room, never on its own lock.
+//
+// Design notes — the rules this module guarantees:
+//   * No rule here touches the DOM or the wall clock. tick() is the only time
+//     source, so the deterministic ?shot staging and a live game share one set
+//     of transitions and cannot diverge in what a solved state looks like.
+//   * inspect() is the single way to discover a clue or take a relic. It mutates
+//     the found and inventory sets and returns a descriptor the view renders;
+//     the same relic can then be re-read from the satchel at any time.
+//   * tryLock() is the single way a seal changes state. Each lock refuses to open
+//     before its predecessor is broken, which keeps the chain in order even if a
+//     player types a later code early: seal B needs A, seal C needs B and the lens.
+//   * A wrong code increments mistakes but never destroys progress. Mistakes only
+//     feed the delayed hint and the final statistics, so exploration is punished
+//     gently and a restart is a deliberate choice rather than a forced one.
+//   * Moving to chamber 2 happens only through the door hotspot after seal A, and
+//     is represented by the act field; there is no separate scene stack to keep
+//     in sync, and resetting the state always returns the player to act 1.
+//   * resetPuzzle() clears every field in place rather than replacing the object,
+//     because the renderer and the frame loop keep a long-lived reference to it.
+//     A stale field is therefore impossible after a restart.
 
 import { PUZZLE, START_SECONDS } from './config.js';
 
